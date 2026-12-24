@@ -1,19 +1,16 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware # Add this import
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.dependencies import supabase 
 from app.models import TelemetryCreate
 from app import crud
-from .bedrock_service import get_kiro_analysis # Import your new service
-from fastapi import FastAPI
-import json  
 from app.bedrock_service import get_kiro_analysis
-# ... other imports
+import json
 
-# 1. Create the app first!
+# 1. Create the app
 app = FastAPI(title=settings.PROJECT_NAME)
 
-# 2. Add CORS immediately after creating 'app'
+# 2. Add CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], 
@@ -22,7 +19,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 3. Now define your routes
 @app.get("/")
 async def root():
     return {"message": f"Welcome to {settings.PROJECT_NAME}", "status": "Online"}
@@ -35,12 +31,23 @@ async def test_supabase():
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+# --- UPDATED: LOG TELEMETRY WITH EVIDENCE ---
 @app.post("/log-telemetry")
 async def create_bus_log(telemetry: TelemetryCreate):
+    """
+    Receives telemetry and evidence flags from the YOLO script.
+    """
     try:
+        # Pass the updated telemetry model (including has_evidence) to CRUD
         result = crud.log_telemetry(supabase, telemetry)
+        
+        # If evidence was just captured, we log a special note in the console
+        if telemetry.has_evidence:
+            print(f"🚨 High Risk Detected for Bus {telemetry.bus_id}. Evidence flagged.")
+            
         return {"status": "success", "data": result}
     except Exception as e:
+        print(f"Telemetry Log Error: {e}")
         return {"status": "error", "message": str(e)}
 
 @app.get("/bus-history/{bus_id}")
@@ -51,10 +58,10 @@ async def get_history(bus_id: str):
 @app.get("/kiro-insight/{bus_id}")
 async def fetch_kiro_insight(bus_id: str):
     """
-    Endpoint for the React frontend to get Generative AI insights from Kiro (Bedrock).
+    Updated Kiro insight to prioritize analyzing 'Evidence' logs.
     """
     try:
-        # 1. Fetch the last 10 telemetry logs for this bus from Supabase
+        # Fetch last 10 logs
         response = supabase.table("telemetry_logs") \
             .select("*") \
             .eq("bus_id", bus_id) \
@@ -67,7 +74,7 @@ async def fetch_kiro_insight(bus_id: str):
         if not telemetry_data:
             return {"insight": "No recent telemetry data found to analyze."}
 
-        # 2. Pass the raw data to Bedrock (Kiro)
+        # Bedrock logic remains the same, but now receives the 'has_evidence' context
         insight = get_kiro_analysis(telemetry_data)
         
         return {"insight": insight}

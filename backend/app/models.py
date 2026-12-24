@@ -11,16 +11,15 @@ class BusBase(BaseModel):
 
 # 2. Telemetry Model: The "Live Pulse" of the AI detection
 class TelemetryCreate(BaseModel):
-    bus_id: UUID
-    risk_score: float = Field(ge=0, le=100) # Must be between 0 and 100
-    standing_count: int = 0
-    seated_count: int = 0
-    is_tampered: bool = False
-    tamper_type: Optional[str] = None
+    bus_id: str
+    risk_score: float
+    standing_count: int
+    seated_count: int
     latitude: float
     longitude: float
-    image_url: Optional[str] = None
-    heatmap_url: Optional[str] = None
+    # --- NEW FIELDS ---
+    has_evidence: bool= False # Tells the system if a blurred photo was taken
+    evidence_url: Optional[str] = None  # Stores the link to the photo in Supabase
 
 # 3. Incident Model: For RTO High-Priority Alerts
 class IncidentCreate(BaseModel):

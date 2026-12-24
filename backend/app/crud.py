@@ -2,16 +2,24 @@ from supabase import Client
 from app.models import TelemetryCreate, IncidentCreate
 
 # 1. Log AI Detection Data
-def log_telemetry(db: Client, telemetry: TelemetryCreate):
+def log_telemetry(supabase, telemetry):
     """
-    Inserts live AI detection data into Supabase
+    Inserts a new telemetry record into the Supabase 'telemetry_logs' table.
     """
-    # .model_dump() converts the Pydantic object into a dictionary for Supabase
-    data = telemetry.model_dump()
-    # Convert UUID to string for the database
-    data['bus_id'] = str(data['bus_id'])
+    log_data = {
+        "bus_id": telemetry.bus_id,
+        "risk_score": telemetry.risk_score,
+        "standing_count": telemetry.standing_count,
+        "seated_count": telemetry.seated_count,
+        "latitude": telemetry.latitude,
+        "longitude": telemetry.longitude,
+        # --- NEW FIELDS ADDED HERE ---
+        "has_evidence": telemetry.has_evidence,
+        "evidence_url": telemetry.evidence_url
+    }
     
-    response = db.table("telemetry_logs").insert(data).execute()
+    # Ensure the table name matches what you have in Supabase
+    response = supabase.table("telemetry_logs").insert(log_data).execute()
     return response.data
 
 # 2. Get Recent Logs for a specific bus
